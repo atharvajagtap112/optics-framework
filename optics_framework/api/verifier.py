@@ -124,9 +124,10 @@ class Verifier:
         else:
             # One guarded step around the whole wait, so a popup that comes back counts against max_per_step.
             present = self._popup_step("is_element", element, lambda: self._wait_gone(element, seconds))
-            if not present and fallback.more_to_try():
+            if not present and (fallback.more_to_try() or fallback.cut_short()):
                 # Invisible holds only when no locator of the element is shown: this one is gone, so let the
-                # ladder check the next. The last locator passes or fails the step itself.
+                # ladder check the next. The last locator passes or fails the step itself, unless the ladder
+                # stops before the element's later locators were checked.
                 raise ElementNotFound(element)
         if state == "visible" and not present:
             raise OpticsError(Code.E0401, message=f"Element '{element}' is not visible.")

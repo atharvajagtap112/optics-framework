@@ -15,12 +15,19 @@ KEPT_FAILURES = 5
 
 Combo = tuple[Any, ...]
 
-_more_to_try: ContextVar[bool] = ContextVar("fallback_more_to_try", default=False)
+# (more to try, cut short) for the running combination.
+_rung: ContextVar[tuple[bool, bool]] = ContextVar("fallback_rung", default=(False, False))
 
 
 def more_to_try() -> bool:
     """True while the running combination is not the ladder's last, so a keyword that would report a miss as a value raises it instead."""
-    return _more_to_try.get()
+    return _rung.get()[0]
+
+
+def cut_short() -> bool:
+    """True when the ladder stops at ``MAX_ATTEMPTS`` with values never tried, so a check that passes only when no value
+    is shown cannot pass on its last try."""
+    return _rung.get()[1]
 
 
 def advances(exc: BaseException) -> bool:
@@ -108,13 +115,13 @@ def run[R](candidates: Sequence[Sequence[Any]], call: Callable[[Combo], R], subj
     """``call`` on each combination until one succeeds; a non-element error is raised as is."""
     ladder = _Ladder(candidates, subject)
     for combo in ladder:
-        token = _more_to_try.set(ladder.tried < ladder.limit)
+        token = _rung.set((ladder.tried < ladder.limit, ladder.total > ladder.limit))
         try:
             return call(combo)
         except Exception as exc:
             ladder.failed(combo, exc)
         finally:
-            _more_to_try.reset(token)
+            _rung.reset(token)
     raise ladder.exhausted()
 
 
@@ -122,11 +129,11 @@ async def run_async[R](candidates: Sequence[Sequence[Any]], call: Callable[[Comb
     """``run`` for a coroutine ``call``."""
     ladder = _Ladder(candidates, subject)
     for combo in ladder:
-        token = _more_to_try.set(ladder.tried < ladder.limit)
+        token = _rung.set((ladder.tried < ladder.limit, ladder.total > ladder.limit))
         try:
             return await call(combo)
         except Exception as exc:
             ladder.failed(combo, exc)
         finally:
-            _more_to_try.reset(token)
+            _rung.reset(token)
     raise ladder.exhausted()

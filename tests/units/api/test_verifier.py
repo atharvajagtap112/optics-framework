@@ -1,6 +1,7 @@
 """Verifier on a fake phone: the real strategies over a fake driver, element source and OCR engine."""
 import pytest
 
+from optics_framework.common import fallback
 from optics_framework.common.error import Code, OpticsError
 from tests.units.fakes import Node, Phone, phone_keywords
 
@@ -111,6 +112,12 @@ class TestIsElementEveryLocator:
 
     def test_invisible_passes_when_no_locator_is_shown(self, tmp_path):
         assert run_with_login(tmp_path, ("Is Element", ["${login}", "invisible", "0"]), ["Sign in", "Log on"]) == [None]
+
+    def test_invisible_does_not_pass_on_locators_past_the_attempt_limit(self, tmp_path):
+        locators = [f"Sign in {n}" for n in range(fallback.MAX_ATTEMPTS)] + ["Login"]
+        with pytest.raises(OpticsError) as failure:
+            run_with_login(tmp_path, ("Is Element", ["${login}", "invisible", "0"]), locators)
+        assert f"tried {fallback.MAX_ATTEMPTS} of {len(locators)}" in failure.value.summary
 
 
 class TestIsElement:
